@@ -1,7 +1,7 @@
 
 import itertools
 
-with open('./input.prod') as f:
+with open('./input.test') as f:
     contents = f.read().split('\n')[:-1]
 
 
@@ -94,9 +94,6 @@ def check_solution(code):
 
 
 
-bc = BarCode('r????')
-
-
 
 
 
@@ -111,10 +108,21 @@ def part1():
 
 
 def part2():
-    pass
+    code = ''
+    for line in contents:
+        code += line
+    print(code)
+
+    bc = BarCode(code)
 
 
-part2()
+
+
+
+
+
+
+part1()
 
 
 
