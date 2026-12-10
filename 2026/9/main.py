@@ -52,8 +52,8 @@ for c in possible_connections:
 
 
 
-# print(f'{trace_connections=}')
-# print(f'{trace_anticonnections=}')
+print(f'{trace_connections=}')
+print(f'{trace_anticonnections=}')
 print(f'{connections_trace=}')
 print(f'{anticonnections_trace=}')
 
@@ -73,18 +73,24 @@ print_times = {
 
 class Grid:
 
-    def __init__(self, contents):
+    def __init__(self, contents, i=1, j=1, bounds=False, visited_ij = [], dont_go=''):
+        self.dont_go = dont_go
+        self.i = i
+        self.j = j
         self.original_contents = contents[:]
         self.contents = contents[:]
 
         self.n_rows = len(self.contents)
         self.n_cols = len(self.contents[0])
+        self.visited_ij = visited_ij
 
-        self.contents.insert(0, '#'*(self.n_cols+2))
-        self.contents.append('#'*(self.n_cols+2))
-        for i_row in range(1, self.n_rows+1):
-            row = self.contents[i_row]
-            self.contents[i_row]= f'#{row}#'
+
+        if bounds:
+            self.contents.insert(0, '#'*(self.n_cols+2))
+            self.contents.append('#'*(self.n_cols+2))
+            for i_row in range(1, self.n_rows+1):
+                row = self.contents[i_row]
+                self.contents[i_row]= f'#{row}#'
 
 
 
@@ -110,7 +116,6 @@ class Grid:
         count = 0
 
         while True:
-            print(f'{count=}')
             count+=1
             check_change = self.contents[:]
             for i_row in range(1, self.n_rows+1):
@@ -152,28 +157,20 @@ class Grid:
         right = self.contents[i][j+1]
         bottom = self.contents[i+1][j]
         left = self.contents[i][j-1]
- #        print()
-        # print(f'{i=},{j=}')
-        # print(f' {top}')
-        # print(f'{left}{self.contents[i][j]}{right}')
-        # print(f' {bottom}')
-        # print()
+
 
         connections = self.get_connections(i,j)
         blocks = self.get_blocks(i,j)
-        # print(f'{connections=}, {blocks=}')
 
 
         candidates = possible_traces
         for block in blocks:
             candidates = candidates.intersection(anticonnections_trace[block])
 
-        # print(f'{candidates=} (after blocks)')
 
         for connection in connections:
             candidates = candidates.intersection(connections_trace[connection])
 
-        # print(f'{candidates=} (after connections)')
 
         return candidates
 
@@ -188,21 +185,19 @@ class Grid:
 
         connections = set()
         if top in connections_trace['b']:
-            # print(f"top in connections_trace['b']")
             connections.add('t')
         if right in connections_trace['l']:
-            # print(f"right in connections_trace['l']")
             connections.add('r')
 
         if bottom in connections_trace['t']:
-            # print(f"bottom in connections_trace['t']")
             connections.add('b')
 
         if left in connections_trace['r']:
-            # print(f"left in connections_trace['r']")
             connections.add('l')
 
         return connections
+
+
 
     def get_blocks(self, i, j):
 
@@ -228,6 +223,89 @@ class Grid:
         return blocks
 
 
+    def get_opens(self, i, j):
+        top = self.contents[i-1][j]
+        right = self.contents[i][j+1]
+        bottom = self.contents[i+1][j]
+        left = self.contents[i][j-1]
+
+        opens = set()
+        if top=='.':
+            opens.add('t')
+        if right =='.':
+            opens.add('r')
+        if bottom=='.':
+            opens.add('b')
+        if left=='.':
+            opens.add('l')
+        return opens
+
+
+    def can_go_dir(self, i, j):
+        candidates = set()
+
+        for trace in self.determine_trace(i, j):
+            candidates= candidates.union(trace_connections[trace])
+        if self.dont_go != '' and self.dont_go in candidates:
+            candidates.remove(self.dont_go)
+        return candidates
+
+
+
+
+
+
+    def next_grids(self):
+
+        grids = []
+
+        if (self.i, self.j) in self.visited_ij:
+            return grids
+
+        #if we know the current trace for certain
+        if len(self.determine_trace(self.i, self.j))==1:
+
+            if self.contents[self.i][self.j] == '.':
+                this_trace = list(self.determine_trace(self.i, self.j))[0]
+
+                new_row = list(self.contents[self.i])
+                new_row[self.j] = this_trace
+                new_contents = self.contents[:]
+                new_contents[self.i] = ''.join(new_row)
+
+
+                grids.append(Grid(contents=new_contents, i = self.i, j = self.j))
+
+            else:
+
+                next_dirs = self.can_go_dir(self.i, self.j)
+
+                visited_ij = self.visited_ij + [(self.i, self.j)]
+
+                if 'r' in next_dirs:
+                    grids.append(Grid(self.contents, i=self.i, j=self.j+1,  dont_go='l', visited_ij=visited_ij))
+                if 'b' in next_dirs:
+                    grids.append(Grid(self.contents, i=self.i+1, j=self.j,  dont_go='t',visited_ij = visited_ij))
+                if 'l' in next_dirs:
+                    grids.append(Grid(self.contents, i=self.i, j=self.j-1,  dont_go='r', visited_ij=visited_ij))
+                if 't' in next_dirs:
+                    grids.append(Grid(self.contents, i=self.i-1, j=self.j,  dont_go='b', visited_ij=visited_ij))
+
+
+
+
+        if len(self.determine_trace(self.i, self.j))>1:
+
+            for this_trace in self.determine_trace(self.i, self.j):
+
+                new_row = list(self.contents[self.i])
+                new_row[self.j] = this_trace
+                new_contents = self.contents[:]
+                new_contents[self.i] = ''.join(new_row)
+
+                grids.append( Grid(contents = new_contents, i=self.i, j=self.j, dont_go=self.dont_go ))
+
+        return grids
 
 
 
@@ -241,46 +319,229 @@ class Grid:
 
 
 
-with open('./input.test') as f:
-    contents = f.read().split('\n')[:-1]
-
-
-
-# contents = ['F-7', '|#|', 'L-J']
-
-
-
-g = Grid(contents)
-for row in g.contents:
-    print(row)
-
-
-g.solve()
-for row in g.contents:
-    print(row)
-
-
-
-print(g.calc_print_time())
-
-
-
-# print('')
-# print('xxxxxxx')
-# print('')
-
-
-# print(g.get_neighbors(1,1))
 
 
 
 
 
-def part1():
-    pass
 
-def part2():
-    pass
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # def next_grids(self,):
+
+
+        # if (self.i, self.j) in self.visited_ij:
+            # return []
+
+        # #if the current position is known
+        # print('@@', self.determine_trace(self.i, self.j))
+        # if len(self.determine_trace(self.i, self.j))==1:
+            # next_dirs = self.get_connections(self.i, self.j).union(self.get_opens(self.i, self.j))
+            # next_dirs = next_dirs.intersection(trace_connections[list(self.determine_trace(self.i, self.j))[0]])
+
+            # for possible_trace in self.determine_trace(self.i, self.j):
+                # # print(f'Possible Trace: {possible_trace}')
+                # new_row = list(self.contents[self.i])
+                # new_row[self.j] = possible_trace
+                # self.contents[self.i] = ''.join(new_row)
+
+
+
+
+            # print('xx', next_dirs)
+
+            # new_visited_ij = self.visited_ij + [ (self.i, self.j)]
+
+            # if 'r' in next_dirs:
+                # return [Grid(self.contents, i=self.i, j=self.j+1, visited_ij=new_visited_ij, dont_go='l')]
+            # elif 'b' in next_dirs:
+                # return [Grid(self.contents, i=self.i+1, j=self.j, visited_ij=new_visited_ij, dont_go='t')]
+            # elif 'l' in next_dirs:
+                # return [Grid(self.contents, i=self.i, j=self.j-1, visited_ij=new_visited_ij, dont_go='r')]
+            # elif 't' in next_dirs:
+                # return [Grid(self.contents, i=self.i-1, j=self.j, visited_ij=new_visited_ij, dont_go='b')]
+            # else:
+                # return []
+
+        # elif len(self.determine_trace(self.i, self.j))>1:
+
+            # next_grids = []
+            # for possible_trace in self.determine_trace(self.i, self.j):
+                # print(f'Possible Trace: {possible_trace}')
+                # new_row = list(self.contents[self.i])
+                # new_row[self.j] = possible_trace
+                # new_contents = self.contents[:]
+                # new_contents[self.i] = ''.join(new_row)
+
+                # new_visited_ij = self.visited_ij[:]
+                # next_grids.append( Grid(contents=new_contents, i=self.i, j=self.j, visited_ij=new_visited_ij))
+
+            # return next_grids
+
+
+
+    def show_grid(self):
+        print(f'Current trace: {self.determine_trace(self.i, self.j)}, {self.i=}, {self.j=}')
+        print(f'Current options: {self.can_go_dir(self.i, self.j)}')
+        print(' '*(self.j+2)+'v')
+        for i, row in enumerate(self.contents):
+            if i==self.i:
+                print(f'> {row}')
+            else:
+                print(f'  {row}')
+
+
+    def check_valid_grid(self):
+
+        for i, row in enumerate(self.contents):
+            for j, char in enumerate(row):
+                if char!='.':
+                    continue
+                else:
+                    next_dirs = self.can_go_dir(i, j)
+                    if len(next_dirs) ==0:
+                        return False
+
+
+        return True
+
+
+
+
+
+if __name__=='__main__':
+
+
+
+    with open('./input.prod') as f:
+        contents = f.read().split('\n')[:-1]
+
+
+
+    def part1():
+        g = Grid(contents, bounds=True)
+        g.solve()
+        print(g.calc_print_time())
+
+    part1()
+
+
+
+
+
+
+    # print(g0.check_valid_grid())
+    # print(g0.can_go_dir(3,1))
+
+
+
+
+    # for g1 in g0.next_grids():
+        # g1.show_grid()
+
+    # # grid0.i = 3
+    # # grid0.j = 2
+    # # grid0.show_grid()
+
+
+
+    g0 = Grid(contents, bounds=True)
+    g0.solve()
+    g0.i=1
+    g0.j=2
+
+    proc_queue = [g0]
+
+    count =0
+    import time
+    memo = {}
+    while len(proc_queue)>0:
+        count+=1
+
+        g = proc_queue.pop(0)
+        # g.show_grid()
+
+
+        if g in memo:
+            next_grids = memo[g]
+        else:
+            next_grids = g.next_grids()
+            memo[g] = next_grids
+
+        if g.check_valid_grid():
+            proc_queue = g.next_grids() + proc_queue
+
+
+
+        # proc_queue.extend(g.next_grids())
+        # time.sleep(0.0125)
+        if count%1000==0:
+
+            print('\n'*120)
+            print('COUNT: ', count)
+            g.show_grid()
+
+        # if count>400000:
+            # break
+
+
+
+
+
+
+
+
+
+
+
+
+    # g1 = grid0.next_grids()[0]
+    # print(g1.i, g1.j)
+
+    # g2 = g1.next_grids()[0]
+    # print(g2.i, g2.j)
+
+    # g3 = g2.next_grids()[0]
+    # print(g3.i, g3.j)
+
+    # g4s = g3.next_grids()
+
+    # g40 = g4s[0]
+    # g41 = g4s[1]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

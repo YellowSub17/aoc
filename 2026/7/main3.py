@@ -10,7 +10,7 @@ with open('./input.prod') as f:
 
 class Point:
 
-    def __init__(self, code, position=None, translation=None, between=None, outer=None):
+    def __init__(self, code, position=(None,None), translation=None, between=None, outer=None):
 
         self.code = code
         self.position = position
@@ -18,10 +18,14 @@ class Point:
         self.between = between # (code1, code2)
         self.outer = outer # (middle_code, other_outer)
 
+        self.tskip = False
+        self.bskip = False
+        self.oskip = False
+
     def __str__(self):
         s = ''
         s+=f'Point: {self.code}\n'
-        if self.position == None:
+        if self.position == (None, None):
             s+='Position: Unknown\n'
         else:
             s+=f'Position: {self.position}\n'
@@ -31,6 +35,9 @@ class Point:
 
         if self.between != None:
             s+=f'Between: {self.between}\n'
+
+        if self.outer != None:
+            s+=f'Outer: {self.outer}\n'
 
 
 
@@ -76,6 +83,7 @@ for line in contents:
         bet_statement = rhs.split(' ')
         outer1, outer2 = bet_statement[1], bet_statement[3]
 
+
         if lhs not in points:
             points[lhs] = Point(lhs, between=(outer1, outer2))
         else:
@@ -85,6 +93,7 @@ for line in contents:
             points[outer1] = Point(outer1, outer=(lhs, outer2))
         else:
             points[outer1].outer = (lhs, outer2)
+
 
         if outer2 not in points:
             points[outer2] = Point(outer2, outer=(lhs, outer1))
@@ -98,50 +107,138 @@ for point in points:
 
 
 
+######### WNBTKP is between CVJS and X
 
-def find_location(LOC):
+# proc_queue = list(points.keys())
+
+# count=0
+# while count < 1:
+    # count +=1
+
+    # proc = proc_queue.pop(0)
+
+    # p = points[proc]
+
+    # if p.position !=None:
+        # continue
+
+
+    # x, y = find_location(proc)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+def find_location(LOC, max_count=100, count=0):
 
 
     print(f'Finding {LOC}...')
+    if count>max_count:
+        return (None, None)
+
 
 
 
     p = points[LOC]
 
-    if p.position != None:
+    if p.position != (None, None):
         print(f'\t[{LOC}] Position known! {p.position}')
         return p.position
 
     elif p.translation !=None:
-        print(f'\t[{LOC}] Calculating translation. {p.translation}')
-        t_from, dx, dy = p.translation
 
-        t_from_x, t_from_y = find_location(t_from)
+        if not p.tskip:
+            p.tskip = True
+            print(f'\t[{LOC}] Calculating translation. {p.translation}')
+            t_from, dx, dy = p.translation
 
-        p.position = t_from_x+dx, t_from_y+dy
+            t_from_x, t_from_y = find_location(t_from, count=count+1)
+            if t_from_x == None:
+                return (None, None)
 
-        print(f'\t[{LOC}] Returning {p.position}')
-        return p.position
+            p.position = t_from_x+dx, t_from_y+dy
+
+            print(f'\t[{LOC}] Returning {p.position}')
+            return p.position
+
 
     elif p.between != None:
 
-        print(f'\t[{LOC}] Calculating average. {p.between}')
+        if not p.bskip:
+            p.bskip = True
 
-        outer1, outer2 = p.between
+            print(f'\t[{LOC}] Calculating average. {p.between}')
 
-        outer1_x, outer1_y = find_location(outer1)
+            outer1, outer2 = p.between
 
-        outer2_x, outer2_y = find_location(outer2)
+            p.between = (outer2, outer1)
 
-        p.position = (outer1_x+outer2_x)//2, (outer1_y+outer2_y)//2,
+            outer1_x, outer1_y = find_location(outer1, count=count+1)
 
-        print(f'\t[{LOC}] Returning {p.position}')
-        return p.position
+            if outer1_x == None:
+                return (None, None)
+
+            outer2_x, outer2_y = find_location(outer2, count=count+1)
+
+            if outer2_x == None:
+                return (None, None)
+
+            p.position = (outer1_x+outer2_x)//2, (outer1_y+outer2_y)//2,
+
+            print(f'\t[{LOC}] Returning {p.position}')
+
+            return p.position
+
+
+    elif p.outer != None:
+
+        if not p.oskip:
+            p.oskip = True
+
+            print(f'\t[{LOC}] Calculating outer. {p.outer}')
+
+            middle, other_outer = p.outer
+
+
+            middle_x, middle_y = find_location(middle, count=count+1)
+            if middle_x == None:
+                return (None, None)
+
+            outer_x, outer_y = find_location(outer, count=count+1)
+            if outer_x == None:
+                return (None, None)
+
+            dx = middle_x-outer_x
+            dy = middle_y-outer_y
+
+            p.position = (middle_x+dx, middle_y+dy)
+
+
+            return p.position
 
 
 
-print(find_location('X'))
+    print('BINGBINGBING')
+    return (None, None)
 
+
+
+
+
+print(find_location('TBMM'))
+
+# print(find_location('SHOVEL'))
 
 
 
